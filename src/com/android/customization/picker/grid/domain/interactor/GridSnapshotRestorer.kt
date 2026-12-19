@@ -17,7 +17,6 @@
 
 package com.android.customization.picker.grid.domain.interactor
 
-import android.util.Log
 import com.android.customization.picker.grid.shared.model.GridOptionItemModel
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotRestorer
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotStore
@@ -28,47 +27,39 @@ class GridSnapshotRestorer(
 ) : SnapshotRestorer {
 
     private var store: SnapshotStore = SnapshotStore.NOOP
-    private var originalOption: GridOptionItemModel? = null
 
     override suspend fun setUpSnapshotRestorer(store: SnapshotStore): RestorableSnapshot {
         this.store = store
-        val option = interactor.getSelectedOption()
-        originalOption = option
-        return snapshot(option)
+        interactor.getOptions()
+        return snapshot(interactor.getSelectOptionStateFlow().value?.title)
     }
 
     override suspend fun restoreToSnapshot(snapshot: RestorableSnapshot) {
-        val optionNameFromSnapshot = snapshot.args[KEY_GRID_OPTION_NAME]
-        originalOption?.let { optionToRestore ->
-            if (optionToRestore.name != optionNameFromSnapshot) {
-                Log.wtf(
-                    TAG,
-                    """Original snapshot name was ${optionToRestore.name} but we're being told to
-                        | restore to $optionNameFromSnapshot. The current implementation doesn't
-                        | support undo, only a reset back to the original grid option."""
-                        .trimMargin(),
-                )
-            }
+        val optionName = snapshot.args[KEY_GRID_OPTION_NAME] ?: return
+        interactor
+            .getOptions()
+            .firstOrNull { it.name == optionName }
+            ?.let { interactor.setSelectedOption(it) }
+    }
 
-            interactor.setSelectedOption(optionToRestore)
-        }
+    override suspend fun getDefaultSnapshot(): RestorableSnapshot? {
+        return interactor
+            .getOptions()
+            .firstOrNull { it.isLauncherDefault }
+            ?.let { snapshot(it.name) }
     }
 
     fun store(option: GridOptionItemModel) {
-        store.store(snapshot(option))
+        store.store(snapshot(option.name))
     }
 
-    private fun snapshot(option: GridOptionItemModel?): RestorableSnapshot {
+    private fun snapshot(optionName: String?): RestorableSnapshot {
         return RestorableSnapshot(
-            args =
-                buildMap {
-                    option?.name?.let { optionName -> put(KEY_GRID_OPTION_NAME, optionName) }
-                }
+            args = buildMap { optionName?.let { put(KEY_GRID_OPTION_NAME, it) } }
         )
     }
 
     companion object {
-        private const val TAG = "GridSnapshotRestorer"
         private const val KEY_GRID_OPTION_NAME = "grid_option"
     }
 }

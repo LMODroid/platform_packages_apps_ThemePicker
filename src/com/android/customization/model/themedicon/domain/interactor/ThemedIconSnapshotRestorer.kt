@@ -20,11 +20,14 @@ package com.android.customization.model.themedicon.domain.interactor
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotRestorer
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotStore
 import com.android.wallpaper.picker.undo.shared.model.RestorableSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class ThemedIconSnapshotRestorer(
     private val isActivated: () -> Boolean,
     private val setActivated: (isActivated: Boolean) -> Unit,
     private val interactor: ThemedIconInteractor,
+    private val isActivatedByDefault: () -> Boolean? = { null },
 ) : SnapshotRestorer {
 
     private var store: SnapshotStore = SnapshotStore.NOOP
@@ -38,6 +41,10 @@ class ThemedIconSnapshotRestorer(
         val isActivated = snapshot.args[KEY]?.toBoolean() == true
         setActivated(isActivated)
         interactor.setActivated(isActivated)
+    }
+
+    override suspend fun getDefaultSnapshot(): RestorableSnapshot? {
+        return withContext(Dispatchers.IO) { isActivatedByDefault() }?.let { snapshot(it) }
     }
 
     fun store(

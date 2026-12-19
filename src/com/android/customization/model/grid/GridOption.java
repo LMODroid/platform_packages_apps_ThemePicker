@@ -54,6 +54,7 @@ public class GridOption implements CustomizationOption<GridOption>, Parcelable {
     public final Uri previewImageUri;
     public final int previewPagesCount;
     private boolean mIsCurrent;
+    private boolean mIsLauncherDefault;
 
     public GridOption(String title, String name, boolean isCurrent, int rows, int cols,
             Uri previewImageUri, int previewPagesCount, String iconShapePath, int gridIconId) {
@@ -71,6 +72,15 @@ public class GridOption implements CustomizationOption<GridOption>, Parcelable {
 
     public void setIsCurrent(boolean isCurrent) {
         mIsCurrent = isCurrent;
+    }
+
+    public void setIsLauncherDefault(boolean isLauncherDefault) {
+        mIsLauncherDefault = isLauncherDefault;
+    }
+
+    /** Whether the launcher uses this grid when none was picked. */
+    public boolean isLauncherDefault() {
+        return mIsLauncherDefault;
     }
 
     protected GridOption(Parcel in) {

@@ -53,6 +53,7 @@ public class LauncherGridOptionsProvider {
     private static final String COL_COLS = "cols";
     private static final String COL_PREVIEW_COUNT = "preview_count";
     private static final String COL_IS_DEFAULT = "is_default";
+    private static final String COL_IS_LAUNCHER_DEFAULT = "is_launcher_default";
 
     private static final String METADATA_KEY_PREVIEW_VERSION = "preview_version";
 
@@ -91,6 +92,7 @@ public class LauncherGridOptionsProvider {
         try (Cursor c = resolver.query(mPreviewUtils.getUri(LIST_OPTIONS), null, null, null,
                 null)) {
             mOptions = new ArrayList<>();
+            int launcherDefaultIndex = c.getColumnIndex(COL_IS_LAUNCHER_DEFAULT);
             while(c.moveToNext()) {
                 String name = c.getString(c.getColumnIndex(COL_NAME));
                 String title = c.getString(c.getColumnIndex(COL_GRID_TITLE));
@@ -102,8 +104,11 @@ public class LauncherGridOptionsProvider {
                 if (title == null) {
                     title = mContext.getString(R.string.grid_title_pattern, cols, rows);
                 }
-                mOptions.add(new GridOption(title, name, isSet, rows, cols,
-                        mPreviewUtils.getUri(PREVIEW), previewCount, iconPath, gridIconId));
+                GridOption option = new GridOption(title, name, isSet, rows, cols,
+                        mPreviewUtils.getUri(PREVIEW), previewCount, iconPath, gridIconId);
+                option.setIsLauncherDefault(launcherDefaultIndex >= 0
+                        && Boolean.parseBoolean(c.getString(launcherDefaultIndex)));
+                mOptions.add(option);
             }
         } catch (Exception e) {
             mOptions = null;

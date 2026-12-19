@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -74,6 +75,10 @@ class GridInteractor(
         }
     }
 
+    suspend fun getOptions(): List<GridOptionItemModel> {
+        return (options.firstOrNull() as? GridOptionItemsModel.Loaded)?.options ?: emptyList()
+    }
+
     fun getSelectOptionStateFlow() = repository.getSelectedOption()
 
     fun clearSelectedOption() = repository.clearSelectedOption()
@@ -99,6 +104,7 @@ class GridInteractor(
                                 option.onSelected()
                                 snapshotRestorer.get().store(option)
                             },
+                            isLauncherDefault = option.isLauncherDefault,
                         )
                     }
             )

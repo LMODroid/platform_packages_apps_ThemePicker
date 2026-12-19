@@ -17,8 +17,10 @@
 
 package com.android.customization.model.mode
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.content.res.Resources
 import androidx.annotation.VisibleForTesting
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotRestorer
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotStore
@@ -32,6 +34,7 @@ class DarkModeSnapshotRestorer : SnapshotRestorer {
     private val backgroundDispatcher: CoroutineDispatcher
     private val isActive: () -> Boolean
     private val setActive: suspend (Boolean) -> Unit
+    private val isActiveByDefault: () -> Boolean
 
     private var store: SnapshotStore = SnapshotStore.NOOP
 
@@ -46,6 +49,12 @@ class DarkModeSnapshotRestorer : SnapshotRestorer {
                 Configuration.UI_MODE_NIGHT_YES != 0
         },
         setActive = { isActive -> manager.setNightModeActivated(isActive) },
+        isActiveByDefault = {
+            context.resources.getInteger(
+                Resources.getSystem()
+                    .getIdentifier("config_defaultNightMode", "integer", "android")
+            ) == UiModeManager.MODE_NIGHT_YES
+        },
     )
 
     @VisibleForTesting
@@ -53,10 +62,12 @@ class DarkModeSnapshotRestorer : SnapshotRestorer {
         backgroundDispatcher: CoroutineDispatcher,
         isActive: () -> Boolean,
         setActive: suspend (Boolean) -> Unit,
+        isActiveByDefault: () -> Boolean = { false },
     ) {
         this.backgroundDispatcher = backgroundDispatcher
         this.isActive = isActive
         this.setActive = setActive
+        this.isActiveByDefault = isActiveByDefault
     }
 
     override suspend fun setUpSnapshotRestorer(store: SnapshotStore): RestorableSnapshot {
@@ -69,6 +80,10 @@ class DarkModeSnapshotRestorer : SnapshotRestorer {
     override suspend fun restoreToSnapshot(snapshot: RestorableSnapshot) {
         val isActivated = snapshot.args[KEY]?.toBoolean() == true
         withContext(backgroundDispatcher) { setActive(isActivated) }
+    }
+
+    override suspend fun getDefaultSnapshot(): RestorableSnapshot {
+        return snapshot(isActivated = isActiveByDefault())
     }
 
     fun store(

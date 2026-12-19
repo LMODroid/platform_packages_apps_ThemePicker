@@ -26,11 +26,16 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelProvider
+import com.android.customization.model.ResourceConstants.OVERLAY_CATEGORY_FONT
+import com.android.customization.model.ResourceConstants.OVERLAY_CATEGORY_SHAPE
+import com.android.customization.model.ThemeOverlaySnapshotRestorer
 import com.android.customization.model.color.ColorCustomizationManager
 import com.android.customization.model.color.ColorOptionsProvider.COLOR_SOURCE_PRESET
 import com.android.customization.model.color.ThemedWallpaperColorResources
 import com.android.customization.model.color.WallpaperColorResources
+import com.android.customization.model.font.FontManager
 import com.android.customization.model.grid.GridOptionsManager
+import com.android.customization.model.iconshape.IconShapeManager
 import com.android.customization.model.mode.DarkModeSnapshotRestorer
 import com.android.customization.model.theme.OverlayManagerCompat
 import com.android.customization.model.themedicon.ThemedIconSwitchProvider
@@ -158,6 +163,8 @@ constructor(
     private var clockSettingsViewModelFactory: ClockSettingsViewModel.Factory? = null
     private var gridInteractor: GridInteractor? = null
     private var gridSnapshotRestorer: GridSnapshotRestorer? = null
+    private var fontSnapshotRestorer: ThemeOverlaySnapshotRestorer? = null
+    private var iconShapeSnapshotRestorer: ThemeOverlaySnapshotRestorer? = null
     private var gridScreenViewModelFactory: GridScreenViewModel.Factory? = null
 
     override fun getCustomizationSections(activity: ComponentActivity): CustomizationSections {
@@ -221,6 +228,8 @@ constructor(
             this[KEY_APP_GRID_SNAPSHOT_RESTORER] = getGridSnapshotRestorer(context)
             this[KEY_COLOR_PICKER_SNAPSHOT_RESTORER] = colorPickerSnapshotRestorer.get()
             this[KEY_CLOCKS_SNAPSHOT_RESTORER] = clockPickerSnapshotRestorer.get()
+            this[KEY_FONT_SNAPSHOT_RESTORER] = getFontSnapshotRestorer(context)
+            this[KEY_ICON_SHAPE_SNAPSHOT_RESTORER] = getIconShapeSnapshotRestorer(context)
         }
     }
 
@@ -275,6 +284,42 @@ constructor(
                         )
                 )
                 .also { notificationSettingsInteractor = it }
+    }
+
+    private fun getFontSnapshotRestorer(context: Context): ThemeOverlaySnapshotRestorer {
+        val appContext = context.applicationContext
+        return fontSnapshotRestorer
+            ?: ThemeOverlaySnapshotRestorer(appContext, OVERLAY_CATEGORY_FONT) { packageName ->
+                    val manager =
+                        FontManager.getInstance(appContext, OverlayManagerCompat(appContext))
+                    manager.fetchOptions(
+                        { options ->
+                            options
+                                .firstOrNull { it.packageName == packageName }
+                                ?.let { manager.apply(it, null) }
+                        },
+                        /* reload= */ false,
+                    )
+                }
+                .also { fontSnapshotRestorer = it }
+    }
+
+    private fun getIconShapeSnapshotRestorer(context: Context): ThemeOverlaySnapshotRestorer {
+        val appContext = context.applicationContext
+        return iconShapeSnapshotRestorer
+            ?: ThemeOverlaySnapshotRestorer(appContext, OVERLAY_CATEGORY_SHAPE) { packageName ->
+                    val manager =
+                        IconShapeManager.getInstance(appContext, OverlayManagerCompat(appContext))
+                    manager.fetchOptions(
+                        { options ->
+                            options
+                                .firstOrNull { it.packageName == packageName }
+                                ?.let { manager.apply(it, null) }
+                        },
+                        /* reload= */ false,
+                    )
+                }
+                .also { iconShapeSnapshotRestorer = it }
     }
 
     private fun getNotificationsSnapshotRestorer(context: Context): NotificationsSnapshotRestorer {
@@ -367,6 +412,7 @@ constructor(
                         optionProvider.isThemedIconEnabled = isActivated
                     },
                     interactor = getThemedIconInteractor(),
+                    isActivatedByDefault = { optionProvider.fetchThemedIconEnabledByDefault() },
                 )
                 .also { themedIconSnapshotRestorer = it }
     }
@@ -451,6 +497,8 @@ constructor(
         @JvmStatic
         private val KEY_COLOR_PICKER_SNAPSHOT_RESTORER = KEY_APP_GRID_SNAPSHOT_RESTORER + 1
         @JvmStatic private val KEY_CLOCKS_SNAPSHOT_RESTORER = KEY_COLOR_PICKER_SNAPSHOT_RESTORER + 1
+        @JvmStatic private val KEY_FONT_SNAPSHOT_RESTORER = KEY_CLOCKS_SNAPSHOT_RESTORER + 1
+        @JvmStatic private val KEY_ICON_SHAPE_SNAPSHOT_RESTORER = KEY_FONT_SNAPSHOT_RESTORER + 1
 
         /**
          * When this injector is overridden, this is the minimal value that should be used by
@@ -458,6 +506,6 @@ constructor(
          *
          * It should always be greater than the biggest restorer key.
          */
-        @JvmStatic protected val MIN_SNAPSHOT_RESTORER_KEY = KEY_CLOCKS_SNAPSHOT_RESTORER + 1
+        @JvmStatic protected val MIN_SNAPSHOT_RESTORER_KEY = KEY_ICON_SHAPE_SNAPSHOT_RESTORER + 1
     }
 }

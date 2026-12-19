@@ -23,6 +23,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import androidx.annotation.Nullable;
+import androidx.annotation.WorkerThread;
 
 import com.android.customization.module.CustomizationPreferences;
 import com.android.themepicker.R;
@@ -40,6 +41,7 @@ public class ThemedIconSwitchProvider {
 
     private static final String ICON_THEMED = "icon_themed";
     private static final String COL_ICON_THEMED_VALUE = "boolean_value";
+    private static final String COL_ICON_THEMED_DEFAULT_VALUE = "default_boolean_value";
     private static final int ENABLED = 1;
     private static final int RESULT_SUCCESS = 1;
 
@@ -111,6 +113,29 @@ public class ThemedIconSwitchProvider {
                         () -> callback.onResult(mCustomizationPreferences.getThemedIconEnabled()));
             }
         });
+    }
+
+    /**
+     * Returns whether the launcher turns themed icons on by default, or {@code null} if it
+     * doesn't tell.
+     */
+    @WorkerThread
+    @Nullable
+    public Boolean fetchThemedIconEnabledByDefault() {
+        if (!isThemedIconAvailable()) {
+            return null;
+        }
+        try (Cursor cursor = mContentResolver.query(
+                mThemedIconUtils.getUriForPath(ICON_THEMED), /* projection= */ null,
+                /* selection= */ null, /* selectionArgs= */ null, /* sortOrder= */ null)) {
+            if (cursor != null && cursor.moveToNext()) {
+                int index = cursor.getColumnIndex(COL_ICON_THEMED_DEFAULT_VALUE);
+                if (index >= 0) {
+                    return cursor.getInt(index) == ENABLED;
+                }
+            }
+        }
+        return null;
     }
 
     /**

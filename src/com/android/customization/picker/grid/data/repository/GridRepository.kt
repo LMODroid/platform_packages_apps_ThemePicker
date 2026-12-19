@@ -124,6 +124,7 @@ class GridRepositoryImpl(
                         initialValue = false,
                     ),
             onSelected = { onSelected(option) },
+            isLauncherDefault = option.isLauncherDefault,
         )
     }
 

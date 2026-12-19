@@ -83,6 +83,7 @@ public class ThemedIconSectionController implements
                 enabled -> {
                     mInteractor.setActivated(enabled);
                     mThemedIconSectionView.getSwitch().setChecked(enabled);
+                    mSnapshotRestorer.store(enabled);
                 });
         mInteractor.isActivatedAsLiveData().observeForever(mIsActivatedChangeObserver);
         return mThemedIconSectionView;

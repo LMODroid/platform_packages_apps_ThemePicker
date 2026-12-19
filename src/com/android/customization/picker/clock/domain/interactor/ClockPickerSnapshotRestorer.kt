@@ -17,9 +17,8 @@
 
 package com.android.customization.picker.clock.domain.interactor
 
-import android.text.TextUtils
-import android.util.Log
 import com.android.customization.picker.clock.data.repository.ClockPickerRepository
+import com.android.customization.picker.clock.shared.ClockSize
 import com.android.customization.picker.clock.shared.model.ClockSnapshotModel
 import com.android.systemui.plugins.clocks.ClockAxisStyle
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotRestorer
@@ -30,7 +29,6 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
-import org.json.JSONArray
 
 /** Handles state restoration for clocks. */
 @Singleton
@@ -38,11 +36,10 @@ class ClockPickerSnapshotRestorer
 @Inject
 constructor(private val repository: ClockPickerRepository) : SnapshotRestorer {
     private var snapshotStore: SnapshotStore = SnapshotStore.NOOP
-    private var originalOption: ClockSnapshotModel? = null
 
     override suspend fun setUpSnapshotRestorer(store: SnapshotStore): RestorableSnapshot {
         snapshotStore = store
-        originalOption =
+        val originalOption =
             ClockSnapshotModel(
                 clockId =
                     repository.selectedClock
@@ -67,38 +64,22 @@ constructor(private val repository: ClockPickerRepository) : SnapshotRestorer {
     }
 
     override suspend fun restoreToSnapshot(snapshot: RestorableSnapshot) {
-        originalOption?.let { optionToRestore ->
-            if (
-                TextUtils.isEmpty(optionToRestore.clockId) ||
-                    optionToRestore.clockId != snapshot.args[KEY_CLOCK_ID] ||
-                    optionToRestore.clockSize?.toString() != snapshot.args[KEY_CLOCK_SIZE] ||
-                    optionToRestore.colorToneProgress?.toString() !=
-                        snapshot.args[KEY_COLOR_TONE_PROGRESS] ||
-                    optionToRestore.seedColor?.toString() != snapshot.args[KEY_SEED_COLOR] ||
-                    optionToRestore.selectedColorId != snapshot.args[KEY_COLOR_ID] ||
-                    (optionToRestore.axisSettings ?: ClockAxisStyle()) !=
-                        ClockAxisStyle.fromJson(JSONArray(snapshot.args[KEY_FONT_AXES]))
-            ) {
-                Log.wtf(
-                    TAG,
-                    """ Original clock option does not match snapshot option to restore to. The
-                        | current implementation doesn't support undo, only a reset back to the
-                        | original clock option."""
-                        .trimMargin(),
-                )
-            }
-
-            optionToRestore.clockSize?.let { repository.setClockSize(it) }
-            optionToRestore.colorToneProgress?.let {
-                repository.setClockColor(
-                    selectedColorId = optionToRestore.selectedColorId,
-                    colorToneProgress = optionToRestore.colorToneProgress,
-                    seedColor = optionToRestore.seedColor,
-                )
-            }
-            optionToRestore.clockId?.let { repository.setSelectedClock(it) }
-            optionToRestore.axisSettings?.let { repository.setClockAxisStyle(it) }
+        if (snapshot != getDefaultSnapshot()) {
+            return
         }
+        repository.resetClockSettings()
+        repository.setClockSize(ClockSize.DYNAMIC)
+        storeSnapshot(
+            ClockSnapshotModel(
+                clockId = repository.defaultClockId,
+                clockSize = ClockSize.DYNAMIC,
+            )
+        )
+    }
+
+    override suspend fun getDefaultSnapshot(): RestorableSnapshot? {
+        val clockId = repository.defaultClockId ?: return null
+        return snapshot(ClockSnapshotModel(clockId = clockId, clockSize = ClockSize.DYNAMIC))
     }
 
     fun storeSnapshot(clockSnapshotModel: ClockSnapshotModel) {
@@ -112,22 +93,27 @@ constructor(private val repository: ClockPickerRepository) : SnapshotRestorer {
                 buildMap {
                     clockSnapshotModel.clockId?.let { put(KEY_CLOCK_ID, it) }
                     clockSnapshotModel.clockSize?.let { put(KEY_CLOCK_SIZE, it.toString()) }
-                    clockSnapshotModel.selectedColorId?.let { put(KEY_COLOR_ID, it) }
-                    clockSnapshotModel.colorToneProgress?.let {
-                        put(KEY_COLOR_TONE_PROGRESS, it.toString())
+                    if (
+                        clockSnapshotModel.selectedColorId != null ||
+                            clockSnapshotModel.seedColor != null
+                    ) {
+                        clockSnapshotModel.selectedColorId?.let { put(KEY_COLOR_ID, it) }
+                        clockSnapshotModel.colorToneProgress?.let {
+                            put(KEY_COLOR_TONE_PROGRESS, it.toString())
+                        }
+                        clockSnapshotModel.seedColor?.let { put(KEY_SEED_COLOR, it.toString()) }
                     }
-                    clockSnapshotModel.seedColor?.let { put(KEY_SEED_COLOR, it.toString()) }
-                    clockSnapshotModel.axisSettings?.let {
-                        put(KEY_FONT_AXES, ClockAxisStyle.toJson(it).toString())
-                    }
+                    put(
+                        KEY_FONT_AXES,
+                        ClockAxisStyle.toJson(clockSnapshotModel.axisSettings ?: ClockAxisStyle())
+                            .toString(),
+                    )
                 }
             }
-
         return RestorableSnapshot(options)
     }
 
     companion object {
-        private const val TAG = "ClockPickerSnapshotRestorer"
         private const val KEY_CLOCK_ID = "clock_id"
         private const val KEY_CLOCK_SIZE = "clock_size"
         private const val KEY_COLOR_ID = "color_id"

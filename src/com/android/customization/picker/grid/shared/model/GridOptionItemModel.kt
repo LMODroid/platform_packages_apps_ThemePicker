@@ -25,4 +25,5 @@ data class GridOptionItemModel(
     val rows: Int,
     val isSelected: StateFlow<Boolean>,
     val onSelected: suspend () -> Unit,
+    val isLauncherDefault: Boolean = false,
 )

@@ -55,4 +55,11 @@ interface ClockPickerRepository {
     suspend fun setClockAxisStyle(axisStyle: ClockAxisStyle)
 
     fun isReactiveToTone(clockId: ClockId): Boolean?
+
+    /** The clock shown when none was picked. */
+    val defaultClockId: ClockId?
+        get() = null
+
+    /** Sets the clock face, color and font axes back to their defaults. */
+    suspend fun resetClockSettings() {}
 }
