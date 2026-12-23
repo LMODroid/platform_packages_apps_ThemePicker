@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -76,8 +77,7 @@ private constructor(
     private val selectedColorId: StateFlow<String?> =
         clockPickerInteractor.selectedColorId.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    private val sliderColorToneProgress =
-        MutableStateFlow(ClockMetadataModel.DEFAULT_COLOR_TONE_PROGRESS)
+    private val sliderColorToneProgress: MutableStateFlow<Int?> = MutableStateFlow(null)
     val isSliderEnabled: Flow<Boolean> =
         combine(selectedClockId, clockPickerInteractor.selectedColorId) { clockId, colorId ->
                 if (colorId == null) {
@@ -88,10 +88,10 @@ private constructor(
             }
             .distinctUntilChanged()
     val sliderProgress: Flow<Int> =
-        merge(clockPickerInteractor.colorToneProgress, sliderColorToneProgress)
+        merge(clockPickerInteractor.colorToneProgress, sliderColorToneProgress.filterNotNull())
 
     private val _seedColor: MutableStateFlow<Int?> = MutableStateFlow(null)
-    val seedColor: Flow<Int?> = merge(clockPickerInteractor.seedColor, _seedColor)
+    val seedColor: Flow<Int?> = merge(clockPickerInteractor.seedColor, _seedColor.filterNotNull())
 
     /**
      * The slider color tone updates are quick. Do not set color tone and the blended color to the
@@ -122,6 +122,8 @@ private constructor(
             colorToneProgress = progress,
             seedColor = seedColor,
         )
+        sliderColorToneProgress.value = null
+        _seedColor.value = null
         logger.logClockColorApplied(seedColor)
     }
 
