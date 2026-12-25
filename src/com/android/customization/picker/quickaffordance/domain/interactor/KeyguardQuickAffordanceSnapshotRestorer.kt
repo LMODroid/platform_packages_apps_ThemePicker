@@ -17,12 +17,18 @@
 
 package com.android.customization.picker.quickaffordance.domain.interactor
 
+import android.content.Context
+import android.content.pm.PackageManager
 import com.android.systemui.shared.customization.data.content.CustomizationProviderClient
+import com.android.systemui.shared.customization.data.content.CustomizationProviderContract
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotRestorer
 import com.android.wallpaper.picker.undo.domain.interactor.SnapshotStore
 import com.android.wallpaper.picker.undo.shared.model.RestorableSnapshot
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Handles state restoration for the quick affordances system. */
 @Singleton
@@ -30,6 +36,7 @@ class KeyguardQuickAffordanceSnapshotRestorer
 @Inject
 constructor(
     private val client: CustomizationProviderClient,
+    @ApplicationContext private val context: Context? = null,
 ) : SnapshotRestorer {
 
     private var snapshotStore: SnapshotStore = SnapshotStore.NOOP
@@ -66,12 +73,47 @@ constructor(
         }
     }
 
+    override suspend fun getDefaultSnapshot(): RestorableSnapshot? {
+        val defaults = withContext(Dispatchers.IO) { getDefaultSelections() } ?: return null
+        val affordanceIds = client.queryAffordances().map { it.id }.toSet()
+        return snapshot(defaults.filter { (_, affordanceId) -> affordanceId in affordanceIds })
+    }
+
+    private fun getDefaultSelections(): List<Pair<String, String>>? {
+        val packageManager = context?.packageManager ?: return null
+        val packageName =
+            packageManager
+                .resolveContentProvider(CustomizationProviderContract.AUTHORITY, 0)
+                ?.packageName ?: return null
+        val resources =
+            try {
+                packageManager.getResourcesForApplication(packageName)
+            } catch (e: PackageManager.NameNotFoundException) {
+                return null
+            }
+        val id = resources.getIdentifier(DEFAULTS_RESOURCE_NAME, "array", packageName)
+        if (id == 0) return null
+        return resources.getStringArray(id).flatMap { item ->
+            val slotId = item.substringBefore(SLOT_AFFORDANCES_DELIMITER)
+            item
+                .substringAfter(SLOT_AFFORDANCES_DELIMITER)
+                .split(AFFORDANCE_DELIMITER)
+                .filter { it.isNotEmpty() }
+                .map { affordanceId -> slotId to affordanceId }
+        }
+    }
+
     private suspend fun snapshot(): RestorableSnapshot {
+        return snapshot(client.querySelections().map { it.slotId to it.affordanceId })
+    }
+
+    private fun snapshot(selections: List<Pair<String, String>>): RestorableSnapshot {
         return RestorableSnapshot(
             mapOf(
                 KEY_SELECTIONS to
-                    client.querySelections().joinToString(SELECTION_SEPARATOR) { selection ->
-                        "${selection.slotId}${SLOT_AFFORDANCE_SEPARATOR}${selection.affordanceId}"
+                    selections.sortedBy { it.first }.joinToString(SELECTION_SEPARATOR) {
+                        (slotId, affordanceId) ->
+                        "${slotId}${SLOT_AFFORDANCE_SEPARATOR}${affordanceId}"
                     }
             )
         )
@@ -81,5 +123,8 @@ constructor(
         private const val KEY_SELECTIONS = "selections"
         private const val SLOT_AFFORDANCE_SEPARATOR = "->"
         private const val SELECTION_SEPARATOR = "|"
+        private const val DEFAULTS_RESOURCE_NAME = "config_keyguardQuickAffordanceDefaults"
+        private const val SLOT_AFFORDANCES_DELIMITER = ":"
+        private const val AFFORDANCE_DELIMITER = ","
     }
 }
